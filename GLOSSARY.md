@@ -28,6 +28,10 @@ _Avoid_: profissional, interno, privado
 Origem de um projeto feito como parte da formação, por exemplo o projeto integrador da FATEC.
 _Avoid_: faculdade, estudo
 
+**Vitrine**:
+A seção de projetos: os projetos em sequência e, no desktop, uma lista fixa ao lado que destaca o projeto na tela e leva a qualquer um deles com um clique. A rolagem é sempre a do navegador.
+_Avoid_: carrossel, slider, cards de projetos
+
 **Em evolução**:
 Estado de um projeto que Eduardo continua desenvolvendo ativamente, sinalizado para que lacunas atuais sejam lidas como trabalho em andamento.
 _Avoid_: beta, em desenvolvimento, WIP

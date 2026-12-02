@@ -10,18 +10,10 @@ const themeToggle = document.querySelector(".theme-toggle");
 const menuToggle = document.querySelector(".menu-toggle");
 const navLinks = document.querySelector(".nav-links");
 const siteHeader = document.querySelector(".site-header");
-const projectsList = document.querySelector("#projects-list");
+const showcase = document.querySelector("#projects-showcase");
 const currentYear = document.querySelector("#current-year");
-const modal = document.querySelector("#project-modal");
-const modalDialog = modal?.querySelector(".modal-dialog");
-const modalTitle = document.querySelector("#modal-title");
-const modalHighlight = document.querySelector("#modal-highlight");
-const modalDescription = document.querySelector("#modal-description");
-const modalContext = document.querySelector("#modal-context");
-const modalImpact = document.querySelector("#modal-impact");
-const modalTechnologies = document.querySelector("#modal-technologies");
-const modalLink = document.querySelector("#modal-link");
-let lastFocusedElement = null;
+// Mesmo breakpoint do bloco @media (max-width: 880px) do CSS.
+const narrowScreen = window.matchMedia("(max-width: 880px)");
 
 function setupTheme() {
   if (!themeToggle) return;
@@ -47,135 +39,113 @@ function setupResumeLinks() {
   });
 }
 
-function createProjectCard(project, index) {
-  const card = document.createElement("article");
+// Posição do projeto na lista, a partir de 1 e com dois dígitos: 0 -> "01".
+const formatOrdinal = (index) => String(index + 1).padStart(2, "0");
+// Nome curto exibido na lista: o título antes do travessão.
+const shortTitle = (project) => project.title.split(" — ")[0];
+
+function renderProjectPanel(project, index) {
   const titleId = `projeto-${index + 1}-titulo`;
   const technologies = project.technologies
-    .map((technology) => `<span>${technology}</span>`)
+    .map((technology) => `<li>${technology}</li>`)
     .join("");
 
-  card.className = "project-card";
-  card.setAttribute("aria-labelledby", titleId);
-  card.setAttribute("data-scroll-reveal", "");
-
-  card.innerHTML = `
-    <div class="project-card-top">
-      <div class="project-tags">
-        <span class="project-origin">${ORIGIN_LABELS[project.origin]}</span>
+  return `
+    <div class="showcase-top">
+      <div class="showcase-tags">
+        <span class="showcase-origin">${ORIGIN_LABELS[project.origin]}</span>
         <small>${project.highlight}</small>
-        ${project.inProgress ? `<span class="project-status">Em evolução</span>` : ""}
+        ${project.inProgress ? `<span class="showcase-status">Em evolução</span>` : ""}
       </div>
-      <span class="project-number">${String(index + 1).padStart(2, "0")}</span>
+      <span class="showcase-count">${formatOrdinal(index)} / ${formatOrdinal(projects.length - 1)}</span>
     </div>
     <h3 id="${titleId}">${project.title}</h3>
-    <p>${project.description}</p>
-    <div class="tech-list" aria-label="Tecnologias usadas">
-      ${technologies}
+    <p class="showcase-description">${project.description}</p>
+    <div class="showcase-details">
+      <div>
+        <span>Contexto</span>
+        <p>${project.context}</p>
+      </div>
+      <div>
+        <span>Resultado</span>
+        <p>${project.impact}</p>
+      </div>
     </div>
-    <div class="project-actions">
-      <button class="project-action" type="button" aria-label="Ver detalhes do projeto ${project.title}">
-        Ver detalhes
-        <i aria-hidden="true">↗</i>
-      </button>
-      ${
-        isOpenSource(project)
-          ? `<a class="project-repository" href="${project.repository}" target="_blank" rel="noreferrer">
-              Código no GitHub <span aria-hidden="true">↗</span>
-            </a>`
-          : ""
-      }
-    </div>
+    <ul class="showcase-technologies" aria-label="Tecnologias usadas">${technologies}</ul>
+    ${
+      isOpenSource(project)
+        ? `<a class="showcase-repository" href="${project.repository}" target="_blank" rel="noreferrer">
+            Ver no GitHub <span aria-hidden="true">↗</span>
+          </a>`
+        : ""
+    }
   `;
+}
 
-  const detailsButton = card.querySelector(".project-action");
+// A Vitrine: os projetos em sequência e, no desktop, uma lista fixa ao lado que
+// destaca o projeto na tela. A rolagem é sempre a do navegador: nada prende a
+// página nem a puxa sozinho.
+function setupShowcase() {
+  if (!showcase) return;
 
-  // O card inteiro continua clicável com o mouse; o botão é o caminho de
-  // teclado e leitor de tela. Um link dentro de um <button> seria HTML inválido.
-  card.addEventListener("click", (event) => {
-    if (event.target.closest("a")) return;
-    openProjectModal(project, detailsButton);
+  const list = showcase.querySelector(".showcase-nav-list");
+  const container = showcase.querySelector(".showcase-projects");
+
+  const articles = projects.map((project, index) => {
+    const article = document.createElement("article");
+    article.className = "showcase-panel";
+    article.id = `projeto-${index + 1}`;
+    article.tabIndex = -1; // recebe o foco ao ser escolhido na lista
+    article.setAttribute("aria-labelledby", `${article.id}-titulo`);
+    article.innerHTML = renderProjectPanel(project, index);
+    return article;
   });
-  return card;
-}
 
-function renderProjects() {
-  if (!projectsList) return;
-
-  projectsList.replaceChildren();
-  projects.forEach((project, index) => {
-    projectsList.appendChild(createProjectCard(project, index));
+  const links = projects.map((project, index) => {
+    const item = document.createElement("li");
+    item.innerHTML = `
+      <a class="showcase-nav-link" href="#${articles[index].id}">
+        <span class="showcase-nav-number" aria-hidden="true">${formatOrdinal(index)}</span>
+        <span class="showcase-nav-title">${shortTitle(project)}</span>
+        <span class="showcase-nav-origin">${ORIGIN_LABELS[project.origin]}</span>
+      </a>
+    `;
+    list.append(item);
+    return item.firstElementChild;
   });
-}
 
-function getFocusableElements() {
-  if (!modalDialog) return [];
+  container.replaceChildren(...articles);
 
-  return [
-    ...modalDialog.querySelectorAll(
-      'a[href]:not([hidden]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    ),
-  ];
-}
-
-function openProjectModal(project, trigger) {
-  if (!modal) return;
-
-  lastFocusedElement = trigger;
-  modalHighlight.textContent = project.highlight;
-  modalTitle.textContent = project.title;
-  modalDescription.textContent = project.description;
-  modalContext.textContent = project.context;
-  modalImpact.textContent = project.impact;
-  modalTechnologies.innerHTML = project.technologies
-    .map((technology) => `<span>${technology}</span>`)
-    .join("");
-
-  if (isOpenSource(project)) {
-    modalLink.hidden = false;
-    modalLink.href = project.repository;
-  } else {
-    modalLink.hidden = true;
-    modalLink.removeAttribute("href");
+  function highlight(index) {
+    links.forEach((link, linkIndex) => {
+      if (linkIndex === index) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    });
   }
 
-  modal.hidden = false;
-  modal.setAttribute("aria-hidden", "false");
-  document.body.classList.add("modal-open");
-  modal.querySelector(".modal-close")?.focus();
-
-  // Anima só opacidade, nunca visibility: o conteúdo precisa continuar focável
-  // durante a animação, senão um Tab rápido escapa do modal.
-  if (!reducedMotion.matches) {
-    gsap.fromTo(
-      modalDialog,
-      { y: 24, opacity: 0, scale: 0.985 },
-      { y: 0, opacity: 1, scale: 1, duration: 0.34, ease: "power3.out" },
-    );
-  }
-}
-
-function closeProjectModal() {
-  if (!modal || modal.hidden) return;
-
-  const finishClosing = () => {
-    modal.hidden = true;
-    modal.setAttribute("aria-hidden", "true");
-    document.body.classList.remove("modal-open");
-    lastFocusedElement?.focus();
-  };
-
-  if (reducedMotion.matches) {
-    finishClosing();
-    return;
-  }
-
-  gsap.to(modalDialog, {
-    y: 14,
-    opacity: 0,
-    duration: 0.18,
-    ease: "power2.in",
-    onComplete: finishClosing,
+  // O link funciona sem JS (âncora). Com JS, a rolagem é suave — exceto com
+  // prefers-reduced-motion — e o foco vai para o projeto, como num salto de âncora.
+  links.forEach((link, index) => {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      const article = articles[index];
+      article.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "start" });
+      article.focus({ preventScroll: true });
+    });
   });
+
+  // Scrollspy: o projeto que cruza uma faixa fina perto de 40% da altura da tela
+  // é o "atual". Fora da seção, o último destaque permanece.
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) highlight(articles.indexOf(entry.target));
+      });
+    },
+    { rootMargin: "-38% 0px -58% 0px", threshold: 0 },
+  );
+  articles.forEach((article) => observer.observe(article));
+  highlight(0);
 }
 
 function setupMenu() {
@@ -201,8 +171,8 @@ function setupMenu() {
     if (event.key === "Escape") closeMenu();
   });
 
-  window.addEventListener("resize", () => {
-    if (window.innerWidth > 880) closeMenu();
+  narrowScreen.addEventListener("change", () => {
+    if (!narrowScreen.matches) closeMenu();
   });
 }
 
@@ -215,41 +185,6 @@ function setupHeader() {
 
   updateHeader();
   window.addEventListener("scroll", updateHeader, { passive: true });
-}
-
-function setupModal() {
-  if (!modal) return;
-
-  modal.addEventListener("click", (event) => {
-    if (event.target.closest("[data-close-modal='true']")) {
-      closeProjectModal();
-    }
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (modal.hidden) return;
-
-    if (event.key === "Escape") {
-      closeProjectModal();
-      return;
-    }
-
-    if (event.key !== "Tab") return;
-
-    const focusable = getFocusableElements();
-    if (!focusable.length) return;
-
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  });
 }
 
 function setupSectionNavigation() {
@@ -295,17 +230,6 @@ function setupPointerInteractions() {
     heroVisual.style.setProperty("--tilt-x", "0deg");
     heroVisual.style.setProperty("--tilt-y", "0deg");
   });
-
-  document.querySelectorAll(".project-card").forEach((card) => {
-    card.addEventListener("pointermove", (event) => {
-      const bounds = card.getBoundingClientRect();
-      const x = ((event.clientX - bounds.left) / bounds.width) * 100;
-      const y = ((event.clientY - bounds.top) / bounds.height) * 100;
-
-      card.style.setProperty("--pointer-x", `${x}%`);
-      card.style.setProperty("--pointer-y", `${y}%`);
-    });
-  });
 }
 
 function setupMotion() {
@@ -313,22 +237,22 @@ function setupMotion() {
 
   const heroTimeline = gsap.timeline({ defaults: { ease: "power3.out" } });
   heroTimeline
-    .from(".site-header", { y: -16, autoAlpha: 0, duration: 0.55 })
+    .from(".site-header", { y: -16, opacity: 0, duration: 0.55 })
     .from(
       "[data-hero-reveal]",
-      { y: 26, autoAlpha: 0, duration: 0.72, stagger: 0.07 },
+      { y: 26, opacity: 0, duration: 0.72, stagger: 0.07 },
       "-=0.22",
     )
     .from(
       ".capability-card",
-      { x: 22, autoAlpha: 0, duration: 0.5, stagger: 0.08 },
+      { x: 22, opacity: 0, duration: 0.5, stagger: 0.08 },
       "-=0.42",
     );
 
   gsap.utils.toArray("[data-scroll-reveal]").forEach((element) => {
     gsap.from(element, {
       y: 28,
-      autoAlpha: 0,
+      opacity: 0,
       duration: 0.68,
       ease: "power3.out",
       scrollTrigger: {
@@ -341,12 +265,11 @@ function setupMotion() {
 }
 
 currentYear.textContent = new Date().getFullYear();
-renderProjects();
+setupShowcase();
 setupResumeLinks();
 setupTheme();
 setupMenu();
 setupHeader();
-setupModal();
 setupSectionNavigation();
 setupPointerInteractions();
 setupMotion();

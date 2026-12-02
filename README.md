@@ -66,17 +66,19 @@ Edite `src/js/projects.js` e adicione um item ao array `projects`, envolvido em 
 defineProject({
   title: "Nome do projeto",
   origin: "corporate", // "open-source" | "corporate" | "academic"
-  description: "Descrição curta, exibida no card.",
+  description: "Descrição curta, exibida no projeto na Vitrine.",
   technologies: ["Tecnologia 1", "Tecnologia 2"],
   highlight: "Área do projeto",
-  context: "Qual problema o projeto resolve (exibido nos detalhes).",
-  impact: "O que mudou, sem números inventados (exibido nos detalhes).",
+  context: "Qual problema o projeto resolve (exibido na Vitrine).",
+  impact: "O que mudou, sem números inventados (exibido na Vitrine).",
   repository: "https://github.com/...", // só para "open-source", obrigatório nele
   inProgress: true, // opcional: exibe a etiqueta "Em evolução"
 })
 ```
 
-A `origin` decide como o projeto aparece (veja os termos em `GLOSSARY.md`): só projetos de código aberto têm repositório e o atalho "Código no GitHub". Uma combinação inválida — código aberto sem repositório, outra origem com repositório, origem desconhecida — lança um erro ao carregar o site, em vez de exibir um card inconsistente.
+A `origin` decide como o projeto aparece (veja os termos em `GLOSSARY.md`): só projetos de código aberto têm repositório e o link "Ver no GitHub". Uma combinação inválida — código aberto sem repositório, outra origem com repositório, origem desconhecida — lança um erro ao carregar o site, em vez de exibir um projeto inconsistente.
+
+Os projetos aparecem na **Vitrine**, em sequência e na ordem do array. No desktop, uma lista fixa ao lado (`position: sticky`) destaca o projeto que está na tela e leva a qualquer um deles com um clique; no celular a lista some e os projetos ficam só em sequência. A rolagem é sempre a do navegador — nada prende a página nem a puxa sozinha.
 
 ## Como fazer novos commits
 
