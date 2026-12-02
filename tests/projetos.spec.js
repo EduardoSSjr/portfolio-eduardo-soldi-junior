@@ -7,19 +7,21 @@ const BANKUP = "Bankup — Sistema Financeiro Web";
 const PROJETOS = [TAILOR_RESUME, N8N, VBA, BANKUP];
 const REPOSITORIO_TAILOR_RESUME = "https://github.com/EduardoSSjr/tailor-resume";
 
-// A aba mostra só o nome curto do projeto, antes do travessão.
+// A lista mostra só o nome curto do projeto, antes do travessão.
 const tituloCurto = (titulo) => titulo.split(" — ")[0];
 
 const secaoProjetos = (page) => page.getByRole("region", { name: "Projetos em destaque" });
-const abas = (page) => secaoProjetos(page).getByRole("tab");
-const aba = (page, titulo) => abas(page).filter({ hasText: tituloCurto(titulo) });
-const painel = (page) => secaoProjetos(page).getByRole("tabpanel");
+const listaDeProjetos = (page) => secaoProjetos(page).getByRole("navigation", { name: "Projetos" });
+const itensDaLista = (page) => listaDeProjetos(page).getByRole("link");
+const itemDaLista = (page, titulo) => itensDaLista(page).filter({ hasText: tituloCurto(titulo) });
+const projeto = (page, titulo) => secaoProjetos(page).getByRole("article", { name: titulo });
 
 const irParaProjetos = (page) =>
   secaoProjetos(page).evaluate((secao) => secao.scrollIntoView({ block: "start" }));
 
-const indiceSelecionado = (page) =>
-  abas(page).evaluateAll((todas) => todas.findIndex((a) => a.getAttribute("aria-selected") === "true"));
+// Índice do item destacado na lista (o projeto que está na tela), ou -1.
+const indiceAtual = (page) =>
+  itensDaLista(page).evaluateAll((itens) => itens.findIndex((item) => item.getAttribute("aria-current") === "true"));
 
 // Espera a rolagem terminar (duas leituras iguais seguidas) e devolve o scrollY final.
 async function scrollParado(page) {
@@ -45,30 +47,32 @@ test.beforeEach(async ({ page }) => {
   await irParaProjetos(page);
 });
 
-test("as abas listam tailor-resume, n8n, VBA e Bankup, nessa ordem", async ({ page }) => {
-  await expect(abas(page)).toHaveCount(4);
+test("a lista mostra tailor-resume, n8n, VBA e Bankup, nessa ordem", async ({ page }) => {
+  await expect(itensDaLista(page)).toHaveCount(4);
   for (const [indice, titulo] of PROJETOS.entries()) {
-    await expect(abas(page).nth(indice)).toContainText(tituloCurto(titulo));
+    await expect(itensDaLista(page).nth(indice)).toContainText(tituloCurto(titulo));
   }
 });
 
-test("o tailor-resume abre selecionado, com o painel completo", async ({ page }) => {
-  await expect(aba(page, TAILOR_RESUME)).toHaveAttribute("aria-selected", "true");
+test("os quatro projetos aparecem em sequência, na mesma ordem", async ({ page }) => {
+  const titulos = secaoProjetos(page).getByRole("article").getByRole("heading", { level: 3 });
+  await expect(titulos).toHaveText(PROJETOS);
+});
 
-  const projeto = painel(page);
-  await expect(projeto.getByRole("heading", { name: TAILOR_RESUME })).toBeVisible();
-  await expect(projeto.getByText("Código aberto", { exact: true })).toBeVisible();
-  await expect(projeto.getByText("Em evolução", { exact: true })).toBeVisible();
-  await expect(projeto.getByText("Skill de IA", { exact: true })).toBeVisible();
-  await expect(projeto).toContainText("sem nunca inventar experiência");
-  await expect(projeto).toContainText("Contexto");
-  await expect(projeto).toContainText("pedir isso a uma IA genérica");
-  await expect(projeto).toContainText("Resultado");
-  await expect(projeto).toContainText("qualquer um pode clonar o repositório");
-  await expect(projeto.getByRole("list", { name: "Tecnologias usadas" })).toContainText(
+test("o tailor-resume vem completo", async ({ page }) => {
+  const tailor = projeto(page, TAILOR_RESUME);
+  await expect(tailor.getByText("Código aberto", { exact: true })).toBeVisible();
+  await expect(tailor.getByText("Em evolução", { exact: true })).toBeVisible();
+  await expect(tailor.getByText("Skill de IA", { exact: true })).toBeVisible();
+  await expect(tailor).toContainText("sem nunca inventar experiência");
+  await expect(tailor).toContainText("Contexto");
+  await expect(tailor).toContainText("pedir isso a uma IA genérica");
+  await expect(tailor).toContainText("Resultado");
+  await expect(tailor).toContainText("qualquer um pode clonar o repositório");
+  await expect(tailor.getByRole("list", { name: "Tecnologias usadas" })).toContainText(
     "Spec-Driven Development",
   );
-  await expect(projeto.getByRole("link", { name: "Ver no GitHub" })).toHaveAttribute(
+  await expect(tailor.getByRole("link", { name: "Ver no GitHub" })).toHaveAttribute(
     "href",
     REPOSITORIO_TAILOR_RESUME,
   );
@@ -82,170 +86,84 @@ for (const [titulo, origem] of [
   test(`projeto sem código público "${titulo}" mostra ${origem}, sem repositório nem evolução`, async ({
     page,
   }) => {
-    await aba(page, titulo).click();
-
-    await expect(aba(page, titulo)).toHaveAttribute("aria-selected", "true");
-    const projeto = painel(page);
-    await expect(projeto.getByRole("heading", { name: titulo })).toBeVisible();
-    await expect(projeto.getByText(origem, { exact: true })).toBeVisible();
-    await expect(projeto.getByRole("link")).toHaveCount(0);
-    await expect(projeto).not.toContainText("Em evolução");
+    const item = projeto(page, titulo);
+    await expect(item.getByText(origem, { exact: true })).toBeVisible();
+    await expect(item.getByRole("link")).toHaveCount(0);
+    await expect(item).not.toContainText("Em evolução");
   });
 }
 
-test.describe("teclado nas abas", () => {
-  test("setas movem seleção e foco entre as abas, com volta nas pontas", async ({ page }) => {
-    await aba(page, TAILOR_RESUME).focus();
+test.describe("desktop: lista fixa ao lado dos projetos", () => {
+  // A rolagem é sempre a do navegador: nenhum trecho preso, nenhum encaixe que
+  // puxe a página sozinho. Um giro de 100px rola a página exatamente 100px.
+  test("cada giro da roda rola a página normalmente, sem trecho preso", async ({ page }) => {
+    let anterior = await scrollParado(page);
 
-    await page.keyboard.press("ArrowDown");
-    await expect(aba(page, N8N)).toBeFocused();
-    await expect(aba(page, N8N)).toHaveAttribute("aria-selected", "true");
-    await expect(painel(page).getByRole("heading", { name: N8N })).toBeVisible();
-
-    await page.keyboard.press("ArrowRight");
-    await expect(aba(page, VBA)).toHaveAttribute("aria-selected", "true");
-
-    await page.keyboard.press("ArrowUp");
-    await page.keyboard.press("ArrowLeft");
-    await page.keyboard.press("ArrowUp");
-    await expect(aba(page, BANKUP)).toBeFocused();
-    await expect(aba(page, BANKUP)).toHaveAttribute("aria-selected", "true");
+    for (let passo = 0; passo < 8; passo += 1) {
+      const atual = await rolar(page, 100);
+      expect(atual - anterior).toBe(100);
+      anterior = atual;
+    }
   });
 
-  test("Home e End vão para a primeira e a última aba", async ({ page }) => {
-    await aba(page, TAILOR_RESUME).focus();
+  test("rolando, o destaque da lista acompanha o projeto na tela, em ordem", async ({ page }) => {
+    const vistos = [];
 
-    await page.keyboard.press("End");
-    await expect(aba(page, BANKUP)).toHaveAttribute("aria-selected", "true");
-
-    await page.keyboard.press("Home");
-    await expect(aba(page, TAILOR_RESUME)).toBeFocused();
-    await expect(aba(page, TAILOR_RESUME)).toHaveAttribute("aria-selected", "true");
-  });
-
-  test("só a aba selecionada entra na ordem do Tab, e o Tab segue para o painel", async ({ page }) => {
-    await aba(page, TAILOR_RESUME).focus();
-
-    await page.keyboard.press("Tab");
-    await expect(painel(page)).toBeFocused();
-  });
-});
-
-test.describe("desktop: Vitrine guiada pelo scroll", () => {
-  // Um giro da roda do mouse rola ~100px. Cada giro avança exatamente um projeto:
-  // nem trecho morto em que a Vitrine parece presa, nem projeto pulado.
-  test("cada giro da roda avança exatamente um projeto, com a Vitrine fixa", async ({ page }) => {
-    // Até o começo do trecho fixo: clicar na primeira aba depois da última leva lá.
-    await aba(page, BANKUP).click();
-    await scrollParado(page);
-    await aba(page, TAILOR_RESUME).click();
-    await scrollParado(page);
-
-    for (const indice of [1, 2, 3]) {
+    for (let passo = 0; passo < 40 && vistos.at(-1) !== 3; passo += 1) {
       await rolar(page, 100);
-      await expect.poll(() => indiceSelecionado(page)).toBe(indice);
-      await expect(secaoProjetos(page).getByRole("tablist")).toBeInViewport();
-    }
-  });
-
-  test("trocar de projeto não muda a altura da Vitrine", async ({ page }) => {
-    const alturas = new Set();
-    for (const titulo of PROJETOS) {
-      await aba(page, titulo).click();
-      await expect(painel(page).getByRole("heading", { name: titulo })).toBeVisible();
-      alturas.add((await painel(page).boundingBox()).height);
+      const atual = await indiceAtual(page);
+      if (atual !== -1 && atual !== vistos.at(-1)) vistos.push(atual);
+      await expect(listaDeProjetos(page)).toBeInViewport();
     }
 
-    expect(alturas.size).toBe(1);
+    expect(vistos).toEqual([0, 1, 2, 3]);
   });
 
-  test("clicar numa aba leva o scroll até o projeto dela, nos dois sentidos", async ({ page }) => {
-    const inicio = await scrollParado(page);
+  test("clicar num item da lista leva ao projeto dele, nos dois sentidos", async ({ page }) => {
+    await itemDaLista(page, BANKUP).click();
+    await scrollParado(page);
+    await expect(projeto(page, BANKUP).getByRole("heading", { level: 3 })).toBeInViewport();
+    await expect(itemDaLista(page, BANKUP)).toHaveAttribute("aria-current", "true");
 
-    await aba(page, BANKUP).click();
-    const noBankup = await scrollParado(page);
-    expect(noBankup).toBeGreaterThan(inicio + 200);
-    await expect(aba(page, BANKUP)).toHaveAttribute("aria-selected", "true");
-    await expect(painel(page).getByRole("heading", { name: BANKUP })).toBeVisible();
-
-    await aba(page, TAILOR_RESUME).click();
-    expect(await scrollParado(page)).toBeLessThan(noBankup - 200);
-    await expect(aba(page, TAILOR_RESUME)).toHaveAttribute("aria-selected", "true");
+    await itemDaLista(page, TAILOR_RESUME).click();
+    await scrollParado(page);
+    await expect(projeto(page, TAILOR_RESUME).getByRole("heading", { level: 3 })).toBeInViewport();
+    await expect(itemDaLista(page, TAILOR_RESUME)).toHaveAttribute("aria-current", "true");
   });
 
-  // Rolar por conta própria no meio do scroll disparado pela aba interrompe esse
-  // scroll antes do destino; a seleção precisa voltar a acompanhar a rolagem.
-  test("rolar durante o scroll de uma aba não trava a seleção", async ({ page }) => {
-    await aba(page, BANKUP).click();
-    const noBankup = await scrollParado(page);
+  test("pelo teclado, Enter num item leva o foco ao projeto", async ({ page }) => {
+    await itemDaLista(page, VBA).focus();
+    await page.keyboard.press("Enter");
 
-    await aba(page, TAILOR_RESUME).click();
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(noBankup - 50);
-    // PageUp em vez da roda: page.mouse.wheel retorna antes de o evento chegar à página.
-    await page.keyboard.press("PageUp");
-    // Garante a interrupção, que no headless nem sempre acontece: para onde está.
-    await page.evaluate(() => window.scrollTo({ top: window.scrollY, behavior: "instant" }));
-    await scrollParado(page);
-
-    // O scroll interrompido nunca chegou ao tailor-resume; de volta ao fim, vale o Bankup.
-    await page.evaluate((y) => window.scrollTo({ top: y, behavior: "instant" }), noBankup - 20);
-    await scrollParado(page);
-
-    await expect(aba(page, BANKUP)).toHaveAttribute("aria-selected", "true");
+    await expect(projeto(page, VBA)).toBeFocused();
   });
 });
 
-// Se a Vitrine fixa for mais alta que a tela, o fim do painel fica inalcançável.
-for (const viewport of [
-  { width: 1280, height: 720 },
-  { width: 1024, height: 768 },
-  { width: 900, height: 700 },
-]) {
-  test.describe(`tela ${viewport.width}x${viewport.height}`, () => {
-    test.use({ viewport });
+test.describe("menos movimento", () => {
+  test.use({ reducedMotion: "reduce" });
 
-    test("rolando, o painel inteiro do tailor-resume aparece na tela", async ({ page }) => {
-      const link = painel(page).getByRole("link", { name: "Ver no GitHub" });
-      let alcancou = false;
+  test("clicar num item da lista leva ao projeto", async ({ page }) => {
+    await itemDaLista(page, BANKUP).click();
 
-      // Passos curtos: com a Vitrine fixa, o encaixe mantém o tailor-resume na tela.
-      for (let passo = 0; passo < 30 && !alcancou; passo += 1) {
-        await rolar(page, 30);
-        if ((await aba(page, TAILOR_RESUME).getAttribute("aria-selected")) !== "true") break;
-        alcancou = await link.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight);
-      }
-
-      expect(alcancou).toBe(true);
-    });
+    await expect(projeto(page, BANKUP).getByRole("heading", { level: 3 })).toBeInViewport();
   });
-}
+});
 
-for (const [contexto, opcoes] of [
-  ["celular", { viewport: { width: 390, height: 844 } }],
-  ["menos movimento", { reducedMotion: "reduce" }],
-  // Desktop largo, mas baixo demais para o painel mais alto: fixar esconderia o fim dele.
-  ["tela baixa demais para o painel", { viewport: { width: 1280, height: 560 } }],
-]) {
-  test.describe(`${contexto}: Vitrine sem pin`, () => {
-    test.use(opcoes);
+test.describe("celular", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
 
-    test("rolar passa pela Vitrine sem trocar de projeto", async ({ page }) => {
-      for (let passo = 0; passo < 8; passo += 1) {
-        await page.mouse.wheel(0, 250);
-      }
-
-      await expect(secaoProjetos(page).getByRole("tablist")).not.toBeInViewport();
-      await expect(aba(page, TAILOR_RESUME)).toHaveAttribute("aria-selected", "true");
-    });
-
-    test("as abas trocam o projeto por clique", async ({ page }) => {
-      await aba(page, VBA).click();
-
-      await expect(aba(page, VBA)).toHaveAttribute("aria-selected", "true");
-      await expect(painel(page).getByRole("heading", { name: VBA })).toBeVisible();
-    });
+  test("os projetos aparecem em sequência, sem a lista lateral", async ({ page }) => {
+    await expect(listaDeProjetos(page)).toBeHidden();
+    await expect(secaoProjetos(page).getByRole("article")).toHaveCount(4);
   });
-}
+
+  test("a página não rola para os lados", async ({ page }) => {
+    const rolaParaOsLados = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(rolaParaOsLados).toBe(false);
+  });
+});
 
 // As entradas no scroll não podem tirar conteúdo da árvore de acessibilidade
 // (visibility: hidden): getByRole só encontra o que um leitor de tela encontra.
@@ -253,11 +171,11 @@ test("os projetos já estão acessíveis a leitores de tela antes de rolar até 
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 2, name: "Projetos em destaque" })).toBeAttached();
-  await expect(abas(page)).toHaveCount(4);
+  await expect(secaoProjetos(page).getByRole("article")).toHaveCount(4);
 });
 
 test("a página não tem links para # nem janela de detalhes", async ({ page }) => {
   await expect(page.locator('a[href="#"]')).toHaveCount(0);
-  // getByRole ignora elementos ocultos; o modal fechado passaria despercebido.
+  // getByRole ignora elementos ocultos; um modal fechado passaria despercebido.
   await expect(page.locator('[role="dialog"]')).toHaveCount(0);
 });

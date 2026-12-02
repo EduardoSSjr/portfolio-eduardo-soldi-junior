@@ -29,7 +29,7 @@ Origem de um projeto feito como parte da formação, por exemplo o projeto integ
 _Avoid_: faculdade, estudo
 
 **Vitrine**:
-A seção de projetos: uma aba por projeto e um painel com o projeto selecionado. No desktop pode ficar fixa enquanto a página rola, com o scroll avançando de um projeto para o próximo.
+A seção de projetos: os projetos em sequência e, no desktop, uma lista fixa ao lado que destaca o projeto na tela e leva a qualquer um deles com um clique. A rolagem é sempre a do navegador.
 _Avoid_: carrossel, slider, cards de projetos
 
 **Em evolução**:

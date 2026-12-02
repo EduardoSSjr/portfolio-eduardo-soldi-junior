@@ -850,54 +850,67 @@ h3 {
 
 .showcase {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
 }
 
-.showcase-tabs {
+/* A lista acompanha a rolagem ao lado dos projetos (sticky): a página continua
+   rolando normalmente, nada fica preso. */
+.showcase-nav {
+  position: sticky;
+  top: calc(var(--header-height) + 24px);
+}
+
+.showcase-nav-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.showcase-tab {
+.showcase-nav-link {
   display: grid;
   grid-template-columns: 34px 1fr;
   gap: 2px 10px;
-  border: 1px solid transparent;
   border-radius: 8px;
-  background: none;
-  padding: 16px;
+  padding: 14px 16px;
   color: var(--text-muted);
-  cursor: pointer;
-  text-align: left;
-  transition: background 200ms ease, border-color 200ms ease, color 200ms ease;
+  box-shadow: inset 2px 0 0 var(--line);
+  transition: background 220ms ease, box-shadow 220ms ease, color 220ms ease;
 }
 
-.showcase-tab:hover {
+.showcase-nav-link:hover {
   background: var(--card-tint);
   color: var(--text-soft);
 }
 
-.showcase-tab[aria-selected="true"] {
-  border-color: var(--line-strong);
-  background: var(--surface);
+.showcase-nav-link[aria-current="true"] {
+  background: var(--card-tint);
   box-shadow: inset 3px 0 0 var(--cyan);
   color: var(--text);
 }
 
-.showcase-tab-number {
+.showcase-nav-number {
   grid-row: span 2;
   color: var(--cyan);
   font-family: "DM Mono", monospace;
   font-size: 0.75rem;
 }
 
-.showcase-tab-title {
+.showcase-nav-title {
   font-weight: 600;
 }
 
-.showcase-tab-origin,
+.showcase-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.showcase-nav-origin,
 .showcase-origin,
 .showcase-status,
 .showcase-count,
@@ -909,14 +922,13 @@ h3 {
   text-transform: uppercase;
 }
 
-.showcase-tab-origin {
+.showcase-nav-origin {
   color: var(--text-muted);
   font-size: 0.62rem;
 }
 
 .showcase-panel {
   display: flex;
-  min-height: 480px;
   flex-direction: column;
   gap: 20px;
   border: 1px solid var(--line);
@@ -1191,20 +1203,12 @@ h3 {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .showcase-tabs {
-    flex-direction: row;
-    overflow-x: auto;
-    padding-bottom: 4px;
-    scroll-snap-type: x mandatory;
-  }
-
-  .showcase-tab {
-    min-width: 190px;
-    scroll-snap-align: start;
+  /* No celular os projetos já ficam em sequência; a lista lateral sairia apertada. */
+  .showcase-nav {
+    display: none;
   }
 
   .showcase-panel {
-    min-height: 0;
     padding: 24px;
   }
 
